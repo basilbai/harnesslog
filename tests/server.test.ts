@@ -1,4 +1,5 @@
 import { describe, it, expect, afterEach } from "vitest";
+import { request } from "node:http";
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -145,6 +146,33 @@ describe("hlog ui server", () => {
       expect(await res.text(), path).not.toContain(SECRET);
     }
     expect((await fetch(`${server.url}/api/health`)).status).toBe(200);
+  });
+
+  it("rejects requests with a foreign Host header", async () => {
+    const { tmp, dbPath } = makeWorkspace();
+    const server = await start(tmp, dbPath);
+
+    const rawGet = (hostHeader: string) =>
+      new Promise<{ status: number; body: string }>((resolve, reject) => {
+        const req = request(
+          { hostname: "127.0.0.1", port: server.port, path: "/api/sessions", method: "GET", headers: { Host: hostHeader } },
+          (res) => {
+            let body = "";
+            res.setEncoding("utf8");
+            res.on("data", (chunk) => (body += chunk));
+            res.on("end", () => resolve({ status: res.statusCode ?? 0, body }));
+          },
+        );
+        req.on("error", reject);
+        req.end();
+      });
+
+    const evil = await rawGet("evil.example:4318");
+    expect(evil.status).toBe(403);
+    expect(evil.body).not.toContain("Fix flaky login test");
+
+    expect((await rawGet(`127.0.0.1:${server.port}`)).status).toBe(200);
+    expect((await rawGet(`localhost:${server.port}`)).status).toBe(200);
   });
 
   it("returns 503 when the UI bundle is missing", async () => {

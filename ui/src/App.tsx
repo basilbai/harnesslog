@@ -154,8 +154,8 @@ export default function App() {
         </div>
       )}
 
-      <div className="mx-auto flex w-full max-w-7xl flex-1 gap-4 p-4">
-        <aside className="hidden w-80 shrink-0 lg:block">
+      <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 p-4 lg:flex-row">
+        <aside className="w-full shrink-0 lg:w-80">
           <SessionList sessions={sessions} selectedTraceId={selectedTraceId} onSelect={selectSession} />
         </aside>
         <main className="min-w-0 flex-1">

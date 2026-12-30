@@ -76,6 +76,19 @@ function streamFile(req: IncomingMessage, res: ServerResponse, filePath: string,
   createReadStream(filePath).pipe(res);
 }
 
+function isAllowedHost(hostHeader: string | undefined, port: number): boolean {
+  if (!hostHeader) return false;
+  const host = hostHeader.trim().toLowerCase();
+  return (
+    host === `127.0.0.1:${port}` ||
+    host === `localhost:${port}` ||
+    host === `[::1]:${port}` ||
+    host === "127.0.0.1" ||
+    host === "localhost" ||
+    host === "[::1]"
+  );
+}
+
 function parseIntegerParam(raw: string | null, min: number, max: number): number | "invalid" | null {
   if (raw === null || raw === "") return null;
   if (!/^-?\d+$/.test(raw)) return "invalid";
@@ -166,8 +179,15 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     sendText(res, 404, "not found\n");
   };
 
+  let boundPort: number | undefined;
+
   const server = createServer((req, res) => {
     try {
+      res.setHeader("x-content-type-options", "nosniff");
+      if (boundPort !== undefined && !isAllowedHost(req.headers.host, boundPort)) {
+        sendJson(res, 403, { error: "forbidden host" });
+        return;
+      }
       if (req.method !== "GET" && req.method !== "HEAD") {
         res.setHeader("allow", "GET, HEAD");
         sendJson(res, 405, { error: "method not allowed" });
@@ -206,6 +226,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
 
   const address = server.address();
   const port = typeof address === "object" && address !== null ? address.port : (options.port ?? DEFAULT_PORT);
+  boundPort = port;
   let closed = false;
 
   return {

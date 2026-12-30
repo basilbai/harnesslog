@@ -23,7 +23,7 @@ export function SessionList({ sessions, selectedTraceId, onSelect }: SessionList
       <div className="px-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
         Sessions · {sessions.length}
       </div>
-      <div className="flex max-h-[calc(100vh-7rem)] flex-col gap-1.5 overflow-y-auto pr-1">
+      <div className="flex max-h-64 flex-col gap-1.5 overflow-y-auto pr-1 lg:max-h-[calc(100vh-7rem)]">
         {sessions.map((session) => {
           const active = session.traceId === selectedTraceId;
           return (
