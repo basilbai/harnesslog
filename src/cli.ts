@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { formatScan, scan } from "./scan.js";
+import { defaultDbPath } from "./store.js";
 
 const VERSION = "0.0.1";
 
@@ -28,6 +29,9 @@ Discover local agent sessions and print a summary.
 Options:
   --root <dir>    Home directory to scan (default: your home directory)
   --limit <n>     Maximum number of sessions to scan (default: 20)
+  --db <path>     SQLite index path (default: ~/.harnesslog/flight.db)
+  --no-index      Do not write to the SQLite index
+  --force         Reindex sessions even when their source file is unchanged
   --json          Print machine-readable JSON instead of a table
   --help, -h      Show this help
 `,
@@ -55,10 +59,16 @@ function runScan(args: string[]): number {
   let root: string | undefined;
   let limit = 20;
   let json = false;
+  let dbPath: string | null = defaultDbPath();
+  let force = false;
 
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (arg === "--json") json = true;
+    else if (arg === "--no-index") dbPath = null;
+    else if (arg === "--force") force = true;
+    else if (arg === "--db") dbPath = args[++i] ?? null;
+    else if (arg.startsWith("--db=")) dbPath = arg.slice("--db=".length);
     else if (arg === "--root") root = args[++i];
     else if (arg.startsWith("--root=")) root = arg.slice("--root=".length);
     else if (arg === "--limit") {
@@ -81,7 +91,7 @@ function runScan(args: string[]): number {
     }
   }
 
-  const result = scan({ root, limit });
+  const result = scan({ root, limit, dbPath, force });
   if (json) process.stdout.write(JSON.stringify(result, null, 2) + "\n");
   else process.stdout.write(formatScan(result) + "\n");
   return 0;

@@ -3,8 +3,9 @@ import { mkdtempSync, mkdirSync, copyFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { scan } from "../src/scan.js";
+import { formatScan, scan } from "../src/scan.js";
 import { discoverSessions } from "../src/discover.js";
+import { openStore } from "../src/store.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const fixture = join(root, "tests/fixtures/claude-code-mini.jsonl");
@@ -84,5 +85,48 @@ describe("discover + scan", () => {
     for (const name of ["a", "b", "c"]) copyFileSync(fixture, join(projectDir, `${name}.jsonl`));
     expect(scan({ root: home, limit: 2 }).sessionsScanned).toBe(2);
     expect(scan({ root: home, limit: 2 }).sessionsFound).toBe(3);
+  });
+});
+
+describe("scan indexing", () => {
+  function seededHome(): string {
+    const home = fakeHome();
+    const projectDir = join(home, ".claude", "projects", "E--repo");
+    mkdirSync(projectDir, { recursive: true });
+    copyFileSync(fixture, join(projectDir, "11111111-1111-7111-8111-111111111111.jsonl"));
+    const importDir = join(home, ".harnesslog", "imports", "capy");
+    mkdirSync(importDir, { recursive: true });
+    copyFileSync(join(root, "tests/fixtures/capy-transcript-mini.json"), join(importDir, "demo-1.json"));
+    return home;
+  }
+
+  it("indexes scanned sessions when dbPath is given", () => {
+    const home = seededHome();
+    const dbPath = join(home, "flight.db");
+
+    const first = scan({ root: home, limit: 5, dbPath });
+    expect(first.index).toEqual({ dbPath, indexed: 2, skipped: 0, failed: 0 });
+
+    const store = openStore(dbPath);
+    expect(store.listSessions()).toHaveLength(2);
+    store.close();
+
+    const second = scan({ root: home, limit: 5, dbPath });
+    expect(second.index).toEqual({ dbPath, indexed: 0, skipped: 2, failed: 0 });
+
+    const forced = scan({ root: home, limit: 5, dbPath, force: true });
+    expect(forced.index).toEqual({ dbPath, indexed: 2, skipped: 0, failed: 0 });
+  });
+
+  it("prints the index line in the formatted summary", () => {
+    const home = seededHome();
+    const dbPath = join(home, "flight.db");
+    const result = scan({ root: home, limit: 5, dbPath });
+    expect(formatScan(result)).toContain("Index: 2 indexed, 0 unchanged, 0 failed");
+  });
+
+  it("does not index without dbPath", () => {
+    const home = seededHome();
+    expect(scan({ root: home, limit: 5 }).index).toBeUndefined();
   });
 });
