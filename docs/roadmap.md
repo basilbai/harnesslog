@@ -1,5 +1,7 @@
 # HarnessLog Roadmap
 
+> **Status: archived (2026-12-30).** This roadmap is historical and is not being executed. See [retrospective.md](retrospective.md) for why the project was archived.
+
 > Source: the HarnessLog product plan (2026-12-30). This file tracks what we build now, in order.
 
 ## North star

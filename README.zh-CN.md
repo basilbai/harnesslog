@@ -1,5 +1,7 @@
 # HarnessLog
 
+> **已归档（2026-12-30）。** HarnessLog 在首次提交一天后归档：它把四个产品（本地会话查看器、回归 CI、脱敏分享、开放 trace 格式）塞进了一个定位，而真正做出来的部分——本地会话查看器——已经是拥挤赛道里的商品化功能。归档原因与复盘见 [docs/retrospective.md](docs/retrospective.md)。代码保留作为参考与作品集；下面的 README 保持原样。
+
 **AI 编程 Agent 的飞行记录仪与回归 CI。**
 
 [English](README.md) | [简体中文](README.zh-CN.md)

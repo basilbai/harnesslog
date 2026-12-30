@@ -1,5 +1,7 @@
 # HarnessLog
 
+> **Archived (2026-12-30).** HarnessLog was archived one day after its first commit. It bundled four products under one positioning (local session viewer, regression CI, redacted sharing, an open trace format), and the part that was built — a local session viewer — is a commodity in a crowded category. See [docs/retrospective.md](docs/retrospective.md) for why it was archived and what was learned. The code stays public as a reference and portfolio piece; the README below is kept as it was.
+
 **The flight recorder and regression CI for AI coding agents.**
 
 [English](README.md) | [简体中文](README.zh-CN.md)
