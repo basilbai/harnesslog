@@ -1,5 +1,7 @@
 #!/usr/bin/env node
+import { spawn } from "node:child_process";
 import { formatScan, scan } from "./scan.js";
+import { startServer } from "./server.js";
 import { defaultDbPath } from "./store.js";
 
 const VERSION = "0.0.1";
@@ -37,7 +39,13 @@ Options:
 `,
   ui: `Usage: harnesslog ui [options]
 
-Open the local timeline UI. (not implemented yet)
+Start the local timeline UI server (127.0.0.1 only).
+
+Options:
+  --port <n>      Port to listen on (default: 4318)
+  --db <path>     SQLite index path (default: ~/.harnesslog/flight.db)
+  --no-open       Do not open the browser automatically
+  --help, -h      Show this help
 `,
   share: `Usage: harnesslog share <session> [options]
 
@@ -53,7 +61,7 @@ Export traces as JSONL or OTLP. (not implemented yet)
 `,
 };
 
-const NOT_IMPLEMENTED = new Set(["ui", "share", "test", "export"]);
+const NOT_IMPLEMENTED = new Set(["share", "test", "export"]);
 
 function runScan(args: string[]): number {
   let root: string | undefined;
@@ -97,7 +105,53 @@ function runScan(args: string[]): number {
   return 0;
 }
 
-function main(argv: string[]): number {
+function openBrowser(url: string): void {
+  try {
+    const command = process.platform === "win32" ? "cmd" : process.platform === "darwin" ? "open" : "xdg-open";
+    const args = process.platform === "win32" ? ["/c", "start", "", url] : [url];
+    const child = spawn(command, args, { stdio: "ignore", detached: true });
+    child.on("error", () => {});
+    child.unref();
+  } catch {
+    // opening a browser is best-effort
+  }
+}
+
+async function runUi(args: string[]): Promise<number> {
+  let port = 4318;
+  let dbPath = defaultDbPath();
+  let shouldOpen = true;
+
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (arg === "--no-open") shouldOpen = false;
+    else if (arg === "--port") port = Number(args[++i]);
+    else if (arg.startsWith("--port=")) port = Number(arg.slice("--port=".length));
+    else if (arg === "--db") dbPath = args[++i] ?? dbPath;
+    else if (arg.startsWith("--db=")) dbPath = arg.slice("--db=".length);
+    else {
+      process.stderr.write(`harnesslog ui: unknown option "${arg}"\n\n${COMMAND_HELP.ui}`);
+      return 2;
+    }
+  }
+  if (!Number.isInteger(port) || port < 0 || port > 65535) {
+    process.stderr.write("harnesslog ui: --port expects an integer between 0 and 65535\n");
+    return 2;
+  }
+
+  const running = await startServer({ dbPath, port });
+  process.stdout.write(`HarnessLog UI: ${running.url}/\nIndex: ${running.dbPath}\n`);
+  if (shouldOpen && port !== 0) openBrowser(running.url);
+
+  const shutdown = () => {
+    running.close().finally(() => process.exit(0));
+  };
+  process.once("SIGINT", shutdown);
+  process.once("SIGTERM", shutdown);
+  return 0;
+}
+
+async function main(argv: string[]): Promise<number> {
   const [command, ...rest] = argv;
 
   if (!command || command === "help" || command === "--help" || command === "-h") {
@@ -115,6 +169,7 @@ function main(argv: string[]): number {
     }
   }
   if (command === "scan") return runScan(rest);
+  if (command === "ui") return runUi(rest);
   if (NOT_IMPLEMENTED.has(command)) {
     process.stderr.write(`harnesslog ${command}: not implemented yet\n`);
     return 1;
@@ -124,4 +179,11 @@ function main(argv: string[]): number {
   return 1;
 }
 
-process.exitCode = main(process.argv.slice(2));
+main(process.argv.slice(2))
+  .then((code) => {
+    process.exitCode = code;
+  })
+  .catch((error) => {
+    process.stderr.write(`harnesslog: ${error instanceof Error ? error.message : String(error)}\n`);
+    process.exitCode = 1;
+  });
