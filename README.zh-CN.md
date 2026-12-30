@@ -13,7 +13,7 @@ HarnessLog 把你正在用的各个 harness 的会话录进一个本地、开放
 - **Prove（证明）** — 把任意会话变成回归测试，在沙箱里跨 harness / 模型跑矩阵，接进 GitHub Actions：改 harness 之前先量一量。
 - **Share（分享）** — 一条命令导出脱敏、可回放的 trace（自包含 HTML），贴进 PR、Issue 和社区。
 
-> 状态：**pre-alpha**。Agent Trace Format 规范草稿见 [docs/atf-v0.1.md](docs/atf-v0.1.md)；`hlog scan` 已支持本机 Claude Code 会话与导入的 Capy 会话记录。
+> 状态：**pre-alpha**。Agent Trace Format 规范见 [docs/atf-v0.1.md](docs/atf-v0.1.md)；`hlog scan` 把本机 Claude Code 会话与导入的 Capy 会话记录写入 SQLite 索引，`hlog ui` 提供带搜索的本地时间线界面。
 
 ## 原则
 
@@ -39,12 +39,21 @@ Capy 会话记录可以是 `thread.get`（带 `transcript`）的返回 JSON、�
 
 ```bash
 npm install
-npm run build
-node dist/cli.js scan                 # 汇总最近的会话
+npm --prefix ui install
+npm run build                         # 编译 CLI 并构建 UI
+
+node dist/cli.js scan                 # 汇总并写入 ~/.harnesslog/flight.db
 node dist/cli.js scan --limit 10      # 最多扫描 10 个会话
+node dist/cli.js scan --no-index      # 只打印汇总，不写索引
+node dist/cli.js scan --force         # 强制重建未变更文件的索引
 node dist/cli.js scan --json          # 机器可读输出
 node dist/cli.js scan --root <dir>    # 扫描其他主目录
+
+node dist/cli.js ui                   # 在 http://127.0.0.1:4318 启动本地 UI
+node dist/cli.js ui --port 4400 --no-open
 ```
+
+UI 只读、仅监听 `127.0.0.1`：左侧会话列表，右侧时间线（消息、工具调用/结果、错误、用量）、上下文增长图与 Token 构成，以及跨会话全文搜索（英文与中文）。事件按 200 条分页加载。
 
 所有解析出的事件都通过 [`schema/atf-0.1.schema.json`](schema/atf-0.1.schema.json) 校验。
 
@@ -59,12 +68,16 @@ schema/
 src/
   cli.ts                   CLI 入口（hlog / harnesslog）
   discover.ts              发现各 harness 的本机会话存储
-  scan.ts                  解析、汇总并格式化会话
+  scan.ts                  解析、汇总、格式化并写入索引
+  summarize.ts             共享的事件聚合逻辑
+  store.ts                 SQLite 索引（sessions、events、FTS5 搜索）
+  server.ts                本地只读 API + 静态 UI 服务
   types.ts                 ATF 事件类型
   atf.ts                   ATF 辅助函数（ID、截断、时间戳）
   adapters/
     claude-code.ts         Claude Code JSONL → ATF 事件
     capy.ts                Capy 会话记录 → ATF 事件
+ui/                        Vite + React + Tailwind 本地 UI（构建到 ui/dist）
 tests/                     vitest 测试 + 合成 fixture
 ```
 
@@ -77,7 +90,7 @@ npm test
 node dist/cli.js --help
 ```
 
-需要 Node.js >= 20。
+需要 Node.js >= 22.13（使用内置 `node:sqlite`）。
 
 ## 许可证
 

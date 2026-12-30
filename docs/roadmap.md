@@ -33,11 +33,21 @@
 - [x] `@harnesslog/adapter-claude-code` prototype (`src/adapters/claude-code.ts`): header, message (text/thinking/tool_ref), tool_call (with `tool_kind`), tool_result (status + `duration_ms`), usage (step scope, `context_tokens`); `file_edit`/`command`/`outcome` derived events still pending
 - [x] `@harnesslog/adapter-capy` prototype (`src/adapters/capy.ts`): Capy thread transcript JSON (`thread.get` output, public API `TranscriptPage`, or item array) → header, message, tool_call/tool_result (sub-calls split per call, `duration_ms`, `is_error` → `error` event), trace-scope usage from thread cost totals
 - [ ] `@harnesslog/adapter-codex`: raw rollout JSONL → ATF events
-- [ ] `hlog scan` writes to `~/.harnesslog/flight.db` (SQLite) — currently a read-only summary (table + `--json`, `--root`, `--limit`), no index yet
+- [x] `hlog scan` writes to `~/.harnesslog/flight.db` (SQLite, WAL; `--db`, `--no-index`, `--force`) — implemented in W3–4 below
 - [ ] Conformance fixtures: synthetic `tests/fixtures/claude-code-mini.jsonl` and `tests/fixtures/capy-transcript-mini.json` added; captured real traces per harness still pending
-- [x] Tests: `vitest` suite — schema examples, adapter output validated against `schema/atf-0.1.schema.json`, discover/scan summary (21 tests)
+- [x] Tests: `vitest` suite — schema examples, adapter output validated against `schema/atf-0.1.schema.json`, discover/scan summary
 - [x] Real-data check (2026-12-30): 7 local Claude Code sessions → 1,394 ATF events, 0 schema violations; 268 tool calls paired with 268 tool results. Real Capy thread transcript (55 items) → 111 ATF events, 0 schema violations; usage totals match the thread's cost report
 - [x] Publishing: public repo at `basilbai/harnesslog` (personal account); initial commit pushed
+
+## Current sprint (W3–4) — `hlog ui`
+
+- [x] SQLite index (`src/store.ts`, `src/summarize.ts`): `sessions`, `events`, `events_fts` (FTS5 trigram) + `meta`; idempotent `indexSession` keyed on source mtime+size; search uses FTS5 trigram for terms ≥ 3 chars and LIKE fallback for 1–2 char terms (CJK included)
+- [x] `hlog scan` indexes into `~/.harnesslog/flight.db` (`--db`, `--no-index`, `--force`); `formatScan` prints an `Index:` line
+- [x] `hlog ui` (`src/server.ts`, `src/cli.ts`): 127.0.0.1-only server, `--port` (default 4318), `--db`, `--no-open`; `/api/sessions`, `/api/sessions/:traceId/events?limit&offset`, `/api/search?q&limit`, `/api/stats`, `/api/health`; serves `ui/dist` with SPA fallback, traversal guard and 503 when the bundle is missing
+- [x] UI (`ui/`): Vite 8 + React 19 + TypeScript + Tailwind 4 + shadcn-style primitives; session sidebar, timeline with paired tool calls/results/errors/usage, context-growth chart, token breakdown, cross-session search with highlighted snippets, load-more pagination (200 events/page)
+- [x] Tests: 45 tests across 8 files — store, scan indexing, server API (pagination, validation, traversal, missing bundle), UI lib (`format`, `timeline`)
+- [x] Verification (2026-12-30): 8 real sessions / 1,505 events indexed into `~/.harnesslog/flight.db`; server boot 23 ms; 111-event page 10 ms; EN/CJK search 31 ms; headless Chrome rendered the timeline UI
+- [ ] 100k-event render benchmark (< 1 s target) — needs a synthetic 100k-event dataset; current UI paginates 200 events per request
 
 ## Open decisions
 

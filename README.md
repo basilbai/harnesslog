@@ -13,7 +13,7 @@ HarnessLog records every session from the harnesses you already use into one loc
 - **Prove** — turn any session into a regression test, run a matrix across harnesses and models in a sandbox, wire it into GitHub Actions so harness changes are measured, not guessed.
 - **Share** — one-command redacted, replayable traces (self-contained HTML) for PRs, issues and the community.
 
-> Status: **pre-alpha**. The Agent Trace Format spec is being drafted in [docs/atf-v0.1.md](docs/atf-v0.1.md); `hlog scan` works on local Claude Code sessions and imported Capy transcripts.
+> Status: **pre-alpha**. The Agent Trace Format spec is in [docs/atf-v0.1.md](docs/atf-v0.1.md); `hlog scan` indexes local Claude Code sessions and imported Capy transcripts into SQLite, and `hlog ui` serves a local timeline UI with search.
 
 ## Principles
 
@@ -39,12 +39,21 @@ A Capy transcript is the JSON returned by `thread.get` (with `transcript`), the 
 
 ```bash
 npm install
-npm run build
-node dist/cli.js scan                 # summarize recent sessions
+npm --prefix ui install
+npm run build                         # compiles the CLI and builds the UI bundle
+
+node dist/cli.js scan                 # summarize + index into ~/.harnesslog/flight.db
 node dist/cli.js scan --limit 10      # scan up to 10 sessions
+node dist/cli.js scan --no-index      # read-only summary, leave the index untouched
+node dist/cli.js scan --force         # reindex unchanged files
 node dist/cli.js scan --json          # machine-readable output
 node dist/cli.js scan --root <dir>    # scan another home directory
+
+node dist/cli.js ui                   # serve the local UI at http://127.0.0.1:4318
+node dist/cli.js ui --port 4400 --no-open
 ```
+
+The UI is read-only and binds `127.0.0.1` only. It shows a session sidebar, a timeline of messages/tool calls/tool results/errors/usage, a context-growth chart and token breakdown, and full-text search across all indexed sessions (English + CJK). Events are paginated (200 per page).
 
 Every parsed event conforms to [`schema/atf-0.1.schema.json`](schema/atf-0.1.schema.json).
 
@@ -59,12 +68,16 @@ schema/
 src/
   cli.ts                   CLI entry point (hlog / harnesslog)
   discover.ts              Finds local session stores per harness
-  scan.ts                  Parses, summarizes and formats sessions
+  scan.ts                  Parses, summarizes, formats and indexes sessions
+  summarize.ts             Shared event aggregation
+  store.ts                 SQLite index (sessions, events, FTS5 search)
+  server.ts                Local read-only API + static UI server
   types.ts                 ATF event types
   atf.ts                   ATF helpers (ids, truncation, timestamps)
   adapters/
     claude-code.ts         Claude Code JSONL → ATF events
     capy.ts                Capy thread transcript → ATF events
+ui/                        Vite + React + Tailwind local UI (builds to ui/dist)
 tests/                     vitest suite + synthetic fixtures
 ```
 
@@ -77,7 +90,7 @@ npm test
 node dist/cli.js --help
 ```
 
-Requires Node.js >= 20.
+Requires Node.js >= 22.13 (uses built-in `node:sqlite`).
 
 ## License
 
