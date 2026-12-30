@@ -45,4 +45,4 @@
 2. **License**: Apache-2.0 for core + spec (chosen); hosted/enterprise modules stay out of this repo (open-core).
 3. **Cost estimation**: rely on harness-reported cost when present; otherwise compute from a versioned pricing table (`pricing_version` in header) — do not guess silently.
 4. **Subagent model**: inline events with `actor: subagent:<id>` for v0.1; decide single representation for v1.0 (see ATF §8).
-5. **UI stack**: Vite + React + Tailwind + shadcn/ui served by the local CLI (confirm before W3–4).
+5. **UI stack**: Vite + React + Tailwind + shadcn/ui served by the local CLI (confirmed 2026-12-30).
