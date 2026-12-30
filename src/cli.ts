@@ -1,0 +1,117 @@
+#!/usr/bin/env node
+import { formatScan, scan } from "./scan.js";
+
+const VERSION = "0.0.1";
+
+const HELP = `harnesslog ${VERSION} — the flight recorder and regression CI for AI coding agents
+
+Usage:
+  harnesslog <command> [options]
+
+Commands:
+  scan      Discover and summarize local agent sessions (Claude Code, Codex, ...)
+  ui        Open the local timeline UI
+  share     Export a redacted, replayable trace (self-contained HTML)
+  test      Turn sessions into regression tests and run them in a sandbox
+  export    Export traces as JSONL or OTLP
+  version   Print the version
+  help      Show this help
+
+Run "harnesslog <command> --help" for command options.
+`;
+
+const COMMAND_HELP: Record<string, string> = {
+  scan: `Usage: harnesslog scan [options]
+
+Discover local agent sessions and print a summary.
+
+Options:
+  --root <dir>    Home directory to scan (default: your home directory)
+  --limit <n>     Maximum number of sessions to scan (default: 20)
+  --json          Print machine-readable JSON instead of a table
+  --help, -h      Show this help
+`,
+  ui: `Usage: harnesslog ui [options]
+
+Open the local timeline UI. (not implemented yet)
+`,
+  share: `Usage: harnesslog share <session> [options]
+
+Export a redacted, replayable trace as a self-contained HTML file. (not implemented yet)
+`,
+  test: `Usage: harnesslog test [options]
+
+Turn sessions into regression tests and run them in a sandbox. (not implemented yet)
+`,
+  export: `Usage: harnesslog export <session> [options]
+
+Export traces as JSONL or OTLP. (not implemented yet)
+`,
+};
+
+const NOT_IMPLEMENTED = new Set(["ui", "share", "test", "export"]);
+
+function runScan(args: string[]): number {
+  let root: string | undefined;
+  let limit = 20;
+  let json = false;
+
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i];
+    if (arg === "--json") json = true;
+    else if (arg === "--root") root = args[++i];
+    else if (arg.startsWith("--root=")) root = arg.slice("--root=".length);
+    else if (arg === "--limit") {
+      const n = Number(args[++i]);
+      if (!Number.isInteger(n) || n < 1) {
+        process.stderr.write("harnesslog scan: --limit expects a positive integer\n");
+        return 2;
+      }
+      limit = n;
+    } else if (arg.startsWith("--limit=")) {
+      const n = Number(arg.slice("--limit=".length));
+      if (!Number.isInteger(n) || n < 1) {
+        process.stderr.write("harnesslog scan: --limit expects a positive integer\n");
+        return 2;
+      }
+      limit = n;
+    } else {
+      process.stderr.write(`harnesslog scan: unknown option "${arg}"\n\n${COMMAND_HELP.scan}`);
+      return 2;
+    }
+  }
+
+  const result = scan({ root, limit });
+  if (json) process.stdout.write(JSON.stringify(result, null, 2) + "\n");
+  else process.stdout.write(formatScan(result) + "\n");
+  return 0;
+}
+
+function main(argv: string[]): number {
+  const [command, ...rest] = argv;
+
+  if (!command || command === "help" || command === "--help" || command === "-h") {
+    process.stdout.write(HELP);
+    return 0;
+  }
+  if (command === "version" || command === "--version" || command === "-v") {
+    process.stdout.write(`harnesslog ${VERSION}\n`);
+    return 0;
+  }
+  if (rest.includes("--help") || rest.includes("-h")) {
+    if (command in COMMAND_HELP) {
+      process.stdout.write(COMMAND_HELP[command]);
+      return 0;
+    }
+  }
+  if (command === "scan") return runScan(rest);
+  if (NOT_IMPLEMENTED.has(command)) {
+    process.stderr.write(`harnesslog ${command}: not implemented yet\n`);
+    return 1;
+  }
+
+  process.stderr.write(`harnesslog: unknown command "${command}"\n\n${HELP}`);
+  return 1;
+}
+
+process.exitCode = main(process.argv.slice(2));

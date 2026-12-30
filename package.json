@@ -1,0 +1,53 @@
+{
+  "name": "harnesslog",
+  "version": "0.0.1",
+  "description": "The flight recorder and regression CI for AI coding agents.",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/basilbai/harnesslog.git"
+  },
+  "homepage": "https://github.com/basilbai/harnesslog#readme",
+  "bugs": {
+    "url": "https://github.com/basilbai/harnesslog/issues"
+  },
+  "keywords": [
+    "ai-agents",
+    "agent-trace",
+    "observability",
+    "flight-recorder",
+    "opentelemetry",
+    "claude-code",
+    "codex",
+    "opencode",
+    "capy",
+    "cli"
+  ],
+  "bin": {
+    "harnesslog": "./dist/cli.js",
+    "hlog": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "schema",
+    "docs"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsx src/cli.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "Apache-2.0",
+  "private": true,
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "ajv": "^8.21.0",
+    "tsx": "^4.23.18",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

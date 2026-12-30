@@ -1,0 +1,267 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://harnesslog.dev/schema/atf-0.1.schema.json",
+  "title": "Agent Trace Format (ATF) v0.1 event",
+  "description": "Validates one JSONL line of an .atf.jsonl trace. Unknown x_* fields and unknown event types are allowed for forward compatibility.",
+  "type": "object",
+  "required": ["atf_version", "type", "trace_id", "id", "seq", "ts"],
+  "properties": {
+    "atf_version": { "const": "0.1" },
+    "type": {
+      "enum": [
+        "header",
+        "message",
+        "tool_call",
+        "tool_result",
+        "file_edit",
+        "command",
+        "subagent",
+        "usage",
+        "approval",
+        "error",
+        "annotation",
+        "outcome"
+      ]
+    },
+    "trace_id": { "type": "string", "minLength": 1 },
+    "id": { "type": "string", "minLength": 1 },
+    "seq": { "type": "integer", "minimum": 0 },
+    "ts": { "type": "string", "format": "date-time" },
+    "actor": { "type": "string" },
+    "turn": { "type": "integer", "minimum": 0 },
+    "step": { "type": "integer", "minimum": 0 },
+    "parent_id": { "type": "string" },
+    "redacted": { "type": "boolean" }
+  },
+  "patternProperties": {
+    "^x_": {}
+  },
+  "allOf": [
+    { "if": { "properties": { "type": { "const": "header" } } }, "then": { "$ref": "#/$defs/header" } },
+    { "if": { "properties": { "type": { "const": "message" } } }, "then": { "$ref": "#/$defs/message" } },
+    { "if": { "properties": { "type": { "const": "tool_call" } } }, "then": { "$ref": "#/$defs/tool_call" } },
+    { "if": { "properties": { "type": { "const": "tool_result" } } }, "then": { "$ref": "#/$defs/tool_result" } },
+    { "if": { "properties": { "type": { "const": "file_edit" } } }, "then": { "$ref": "#/$defs/file_edit" } },
+    { "if": { "properties": { "type": { "const": "command" } } }, "then": { "$ref": "#/$defs/command" } },
+    { "if": { "properties": { "type": { "const": "subagent" } } }, "then": { "$ref": "#/$defs/subagent" } },
+    { "if": { "properties": { "type": { "const": "usage" } } }, "then": { "$ref": "#/$defs/usage" } },
+    { "if": { "properties": { "type": { "const": "approval" } } }, "then": { "$ref": "#/$defs/approval" } },
+    { "if": { "properties": { "type": { "const": "error" } } }, "then": { "$ref": "#/$defs/error" } },
+    { "if": { "properties": { "type": { "const": "annotation" } } }, "then": { "$ref": "#/$defs/annotation" } },
+    { "if": { "properties": { "type": { "const": "outcome" } } }, "then": { "$ref": "#/$defs/outcome" } }
+  ],
+  "$defs": {
+    "header": {
+      "required": ["harness", "model", "env"],
+      "properties": {
+        "harness": {
+          "type": "object",
+          "required": ["name"],
+          "properties": {
+            "name": { "type": "string", "minLength": 1 },
+            "version": { "type": "string" }
+          }
+        },
+        "model": {
+          "type": "object",
+          "required": ["model"],
+          "properties": {
+            "provider": { "type": "string" },
+            "model": { "type": "string", "minLength": 1 },
+            "reasoning": { "type": "string" }
+          }
+        },
+        "env": {
+          "type": "object",
+          "properties": {
+            "cwd": { "type": "string" },
+            "os": { "type": "string" },
+            "host": { "type": "string" },
+            "git": {
+              "type": "object",
+              "properties": {
+                "branch": { "type": "string" },
+                "sha": { "type": "string" },
+                "dirty": { "type": "boolean" }
+              }
+            }
+          }
+        },
+        "source": {
+          "type": "object",
+          "properties": {
+            "format": { "type": "string" },
+            "path_hint": { "type": "string" }
+          }
+        },
+        "redaction": {
+          "type": "object",
+          "properties": {
+            "engine": { "type": "string" },
+            "rules": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "title": { "type": "string" },
+        "tags": { "type": "array", "items": { "type": "string" } },
+        "parent_trace_id": { "type": "string" },
+        "outcome": { "enum": ["success", "partial", "failure", "aborted", "unknown"] }
+      }
+    },
+    "message": {
+      "required": ["role", "content"],
+      "properties": {
+        "role": { "enum": ["user", "assistant", "system", "developer", "tool"] },
+        "content": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["kind"],
+            "properties": {
+              "kind": { "enum": ["text", "thinking", "tool_ref", "image"] },
+              "text": { "type": "string" },
+              "call_id": { "type": "string" },
+              "alt": { "type": "string" },
+              "truncated": { "type": "boolean" },
+              "original_bytes": { "type": "integer", "minimum": 0 }
+            }
+          }
+        }
+      }
+    },
+    "tool_call": {
+      "required": ["call_id", "tool"],
+      "properties": {
+        "call_id": { "type": "string", "minLength": 1 },
+        "tool": { "type": "string", "minLength": 1 },
+        "tool_kind": {
+          "enum": ["shell", "file_read", "file_write", "file_edit", "search", "web", "browser", "mcp", "subagent", "other"]
+        },
+        "input": {}
+      }
+    },
+    "tool_result": {
+      "required": ["call_id", "status"],
+      "properties": {
+        "call_id": { "type": "string", "minLength": 1 },
+        "status": { "enum": ["ok", "error", "denied", "timeout", "cancelled"] },
+        "duration_ms": { "type": "integer", "minimum": 0 },
+        "exit_code": { "type": "integer" },
+        "output": {
+          "type": "object",
+          "properties": {
+            "text": { "type": "string" },
+            "truncated": { "type": "boolean" },
+            "original_bytes": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "error": {
+          "type": "object",
+          "properties": {
+            "kind": { "type": "string" },
+            "message": { "type": "string" }
+          }
+        }
+      }
+    },
+    "file_edit": {
+      "required": ["path", "change"],
+      "properties": {
+        "path": { "type": "string", "minLength": 1 },
+        "change": { "enum": ["add", "modify", "delete", "rename"] },
+        "additions": { "type": "integer", "minimum": 0 },
+        "deletions": { "type": "integer", "minimum": 0 },
+        "diff": { "type": "string" },
+        "diff_truncated": { "type": "boolean" }
+      }
+    },
+    "command": {
+      "required": ["command"],
+      "properties": {
+        "command": { "type": "string", "minLength": 1 },
+        "cwd": { "type": "string" },
+        "exit_code": { "type": "integer" },
+        "duration_ms": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "subagent": {
+      "required": ["subagent_id", "action"],
+      "properties": {
+        "subagent_id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string" },
+        "action": { "enum": ["start", "end"] },
+        "task": { "type": "string" },
+        "status": { "enum": ["ok", "error", "cancelled"] },
+        "summary": { "type": "string" },
+        "child_trace_id": { "type": "string" },
+        "duration_ms": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "usage": {
+      "required": ["scope"],
+      "properties": {
+        "scope": { "enum": ["step", "turn", "trace"] },
+        "input_tokens": { "type": "integer", "minimum": 0 },
+        "output_tokens": { "type": "integer", "minimum": 0 },
+        "cache_read_tokens": { "type": "integer", "minimum": 0 },
+        "cache_write_tokens": { "type": "integer", "minimum": 0 },
+        "cost_usd": { "type": "number", "minimum": 0 },
+        "context_tokens": { "type": "integer", "minimum": 0 },
+        "context_window": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "approval": {
+      "required": ["action", "decision"],
+      "properties": {
+        "action": { "type": "string" },
+        "decision": { "enum": ["approved", "denied", "auto_approved", "timeout"] },
+        "policy": { "type": "string" }
+      }
+    },
+    "error": {
+      "required": ["kind", "message"],
+      "properties": {
+        "kind": {
+          "enum": [
+            "tool_error",
+            "command_failed",
+            "permission_denied",
+            "context_overflow",
+            "rate_limited",
+            "model_error",
+            "timeout",
+            "loop_detected",
+            "user_abort",
+            "unknown"
+          ]
+        },
+        "message": { "type": "string" },
+        "recoverable": { "type": "boolean" }
+      }
+    },
+    "annotation": {
+      "properties": {
+        "tags": { "type": "array", "items": { "type": "string" } },
+        "note": { "type": "string" },
+        "outcome": { "enum": ["success", "partial", "failure", "aborted", "unknown"] }
+      }
+    },
+    "outcome": {
+      "required": ["status"],
+      "properties": {
+        "status": { "enum": ["success", "partial", "failure", "aborted", "unknown"] },
+        "summary": { "type": "string" },
+        "duration_ms": { "type": "integer", "minimum": 0 },
+        "total_cost_usd": { "type": "number", "minimum": 0 },
+        "total_tokens": {
+          "type": "object",
+          "properties": {
+            "input": { "type": "integer", "minimum": 0 },
+            "output": { "type": "integer", "minimum": 0 },
+            "cache_read": { "type": "integer", "minimum": 0 },
+            "cache_write": { "type": "integer", "minimum": 0 }
+          }
+        }
+      }
+    }
+  }
+}
